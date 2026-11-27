@@ -1,0 +1,787 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Personal Tracker</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.6/dist/chart.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #f8f9fa;
+      --surface: #ffffff;
+      --surface-2: #f1f3f5;
+      --border: #dee2e6;
+      --text: #212529;
+      --text-muted: #6c757d;
+      --accent: #0d6efd;
+      --good: #198754;
+      --bad: #dc3545;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .container {
+      max-width: 1600px;
+      margin: 0 auto;
+      padding: 16px;
+    }
+    h1 { margin: 0 0 4px; font-size: 1.5rem; }
+    .subtitle { color: var(--text-muted); margin-bottom: 16px; font-size: 0.95rem; }
+    .layout {
+      display: grid;
+      grid-template-columns: 280px 1fr 280px;
+      gap: 16px;
+      align-items: start;
+    }
+    @media (max-width: 1100px) {
+      .layout { grid-template-columns: 1fr; }
+    }
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      margin-bottom: 14px;
+    }
+    .panel h2 {
+      margin: 0 0 10px;
+      font-size: 1rem;
+      font-weight: 600;
+    }
+    label {
+      display: block;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      margin-bottom: 3px;
+    }
+    input[type="text"], input[type="date"], input[type="number"], select {
+      width: 100%;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 7px 9px;
+      border-radius: 7px;
+      font-size: 0.9rem;
+    }
+    input[type="color"] {
+      width: 36px;
+      height: 30px;
+      border: none;
+      background: none;
+      padding: 0;
+      cursor: pointer;
+    }
+    button {
+      background: var(--accent);
+      color: #ffffff;
+      border: none;
+      padding: 7px 12px;
+      border-radius: 7px;
+      font-weight: 600;
+      cursor: pointer;
+      font-size: 0.85rem;
+    }
+    button.secondary {
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    button.danger {
+      background: #dc3545;
+      color: #ffffff;
+    }
+    button.small {
+      padding: 4px 8px;
+      font-size: 0.75rem;
+    }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    .series-item {
+      background: var(--surface-2);
+      border-radius: 8px;
+      padding: 10px;
+      margin-bottom: 10px;
+    }
+    .series-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 6px;
+    }
+    .row {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 6px;
+      align-items: center;
+    }
+    .row input[type="text"] { flex: 1; }
+    .intensity-list {
+      margin: 6px 0;
+    }
+    .intensity-item {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 4px;
+      align-items: center;
+    }
+    .intensity-item select { flex: 1; }
+    .chart-container {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px 12px 0 0;
+      padding: 12px 12px 4px 12px;
+      position: relative;
+      height: 480px;
+    }
+    .xaxis-strip {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-top: none;
+      border-radius: 0 0 12px 12px;
+      padding: 6px 12px 10px 12px;
+      overflow-x: auto;
+      font-size: 0.75rem;
+      text-align: center;
+    }
+    .xaxis-row {
+      display: flex;
+      min-width: 100%;
+    }
+    .xaxis-cell {
+      flex: 1;
+      min-width: 42px;
+      border-right: 1px solid var(--border);
+      padding: 4px 2px;
+    }
+    .xaxis-cell:last-child { border-right: none; }
+    .date-label { font-weight: 600; }
+    .dow { color: var(--text-muted); font-size: 0.7rem; }
+    .xs-symbols {
+      margin-top: 4px;
+      min-height: 22px;
+      line-height: 1.1;
+      font-weight: 700;
+    }
+    .window-controls {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      margin-bottom: 8px;
+      font-size: 0.85rem;
+    }
+    .window-controls input[type="date"] { width: auto; }
+    .stats { font-size: 0.85rem; }
+    .stat-line {
+      padding: 5px 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .stat-line:last-child { border-bottom: none; }
+    .actions {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-top: 8px;
+    }
+    .hint { font-size: 0.75rem; color: var(--text-muted); margin-top: 4px; }
+    .xs-row {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+      margin-top: 6px;
+    }
+    .xs-row input[type="number"] { width: 70px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Personal Tracker</h1>
+    <div class="subtitle">Up to 4 series. Log multiple 1–4 intensities per day + checkmark / X counts.</div>
+
+    <div class="layout">
+      <!-- Left: Series + Log -->
+      <div>
+        <div class="panel">
+          <h2>Your Series</h2>
+          <div id="seriesList"></div>
+          <button id="addSeriesBtn" style="width:100%;">+ Add Series</button>
+          <div class="hint">Define what 1–4 means. Up to 4 series.</div>
+        </div>
+
+        <div class="panel">
+          <h2>Log a Day</h2>
+          <div style="margin-bottom:10px;">
+            <label>Date</label>
+            <div style="display:flex; gap:6px; align-items:center;">
+              <button class="secondary small" id="prevDay" type="button">←</button>
+              <input type="date" id="entryDate" style="flex:1;">
+              <button class="secondary small" id="nextDay" type="button">→</button>
+            </div>
+          </div>
+          <div id="entryForm"></div>
+          <div class="hint" id="entryHint"></div>
+        </div>
+      </div>
+
+      <!-- Center: Graph -->
+      <div>
+        <div class="panel" style="margin-bottom:8px; padding:10px;">
+          <div class="window-controls">
+            <button class="secondary small" id="prevCenter">←</button>
+            <label style="margin:0;">Center on:</label>
+            <input type="date" id="centerDate">
+            <button class="secondary small" id="nextCenter">→</button>
+            <span class="hint" style="margin:0;">21-day window</span>
+          </div>
+        </div>
+        <div class="chart-container">
+          <canvas id="chart"></canvas>
+        </div>
+        <div class="xaxis-strip" id="xaxisStrip"></div>
+      </div>
+
+      <!-- Right: Insights + Data -->
+      <div>
+        <div class="panel">
+          <h2>Insights</h2>
+          <div id="stats" class="stats">Log some days to see patterns.</div>
+        </div>
+
+        <div class="panel">
+          <h2>Data</h2>
+          <div class="actions">
+            <button class="secondary" id="backupBtn">Download Backup</button>
+            <button class="secondary" id="restoreBtn">Restore Backup</button>
+            <input type="file" id="restoreFile" accept=".json" style="display:none;">
+            <button class="secondary" id="pdfBtn">Download PDF</button>
+            <button class="danger" id="clearBtn">Clear All</button>
+          </div>
+          <div class="hint">Backup saves all your series and entries as a JSON file you can restore later. Data also stays in this browser until you clear site data.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'personal_tracker_v2';
+
+    let series = []; // {id, name, color, labels: [4 strings]}
+    let entries = {}; // { "YYYY-MM-DD": { [seriesId]: { intensities: number[], xs: number } } }
+    let chart = null;
+    let centerDate = null; // YYYY-MM-DD that sits in the middle of the view
+
+    function formatDate(d) {
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${y}-${m}-${day}`;
+    }
+    function parseDate(s) {
+      const [y, m, d] = s.split('-').map(Number);
+      return new Date(y, m - 1, d);
+    }
+    function addDays(dateStr, days) {
+      const d = parseDate(dateStr);
+      d.setDate(d.getDate() + days);
+      return formatDate(d);
+    }
+    function getWindowDates() {
+      if (!centerDate) centerDate = formatDate(new Date());
+      const dates = [];
+      // 10 before + center + 10 after = 21 days
+      for (let i = -10; i <= 10; i++) {
+        dates.push(addDays(centerDate, i));
+      }
+      return dates;
+    }
+    function getDow(dateStr) {
+      return ['Su','Mo','Tu','We','Th','Fr','Sa'][parseDate(dateStr).getDay()];
+    }
+
+    function renderXaxisStrip() {
+      const dates = getWindowDates();
+      const strip = document.getElementById('xaxisStrip');
+      let html = '<div class="xaxis-row">';
+      dates.forEach(d => {
+        const dayNum = d.slice(8);
+        const isCenter = d === centerDate;
+        html += `<div class="xaxis-cell" style="${isCenter ? 'background:#e7f1ff; font-weight:700;' : ''}"><div class="date-label">${dayNum}</div><div class="dow">${getDow(d)}</div></div>`;
+      });
+      html += '</div>';
+
+      series.forEach(s => {
+        html += `<div class="xaxis-row" style="color:${s.color};">`;
+        dates.forEach(d => {
+          const data = entries[d]?.[s.id];
+          const xs = data?.xs || 0;
+          let symbols = '';
+          if (data && xs === 0 && (data.intensities?.length || 0) > 0) {
+            symbols = '✓';
+          } else if (xs > 0) {
+            symbols = 'X'.repeat(Math.min(xs, 4)) + (xs > 4 ? '+' : '');
+          }
+          html += `<div class="xaxis-cell"><div class="xs-symbols">${symbols}</div></div>`;
+        });
+        html += '</div>';
+      });
+      strip.innerHTML = html;
+    }
+
+    function load() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const data = JSON.parse(raw);
+          series = data.series || [];
+          entries = data.entries || {};
+        }
+      } catch (e) { console.error(e); }
+    }
+    function save() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({ series, entries }));
+    }
+
+    function renderSeries() {
+      const list = document.getElementById('seriesList');
+      list.innerHTML = '';
+      series.forEach((s, idx) => {
+        const div = document.createElement('div');
+        div.className = 'series-item';
+        div.innerHTML = `
+          <div class="series-header">
+            <strong>${s.name || 'Untitled'}</strong>
+            <button class="secondary small" onclick="removeSeries(${idx})">Remove</button>
+          </div>
+          <div class="row">
+            <input type="color" value="${s.color}" onchange="updateSeries(${idx}, 'color', this.value)">
+            <input type="text" value="${s.name}" placeholder="Series name" oninput="updateSeries(${idx}, 'name', this.value)">
+          </div>
+          ${[1,2,3,4].map(n => `
+            <div class="row">
+              <span style="width:16px; color:var(--text-muted); font-size:0.8rem;">${n}</span>
+              <input type="text" value="${s.labels[n-1] || ''}" placeholder="What does ${n} mean?" oninput="updateLabel(${idx}, ${n-1}, this.value)">
+            </div>
+          `).join('')}
+        `;
+        list.appendChild(div);
+      });
+      document.getElementById('addSeriesBtn').disabled = series.length >= 4;
+      renderEntryForm();
+      updateChart();
+      updateStats();
+    }
+
+    function addSeries() {
+      if (series.length >= 4) return;
+      const colors = ['#0d6efd', '#198754', '#fd7e14', '#d63384'];
+      series.push({
+        id: Date.now().toString(),
+        name: `Series ${series.length + 1}`,
+        color: colors[series.length % colors.length],
+        labels: ['', '', '', '']
+      });
+      save();
+      renderSeries();
+    }
+
+    function removeSeries(idx) {
+      const id = series[idx].id;
+      series.splice(idx, 1);
+      Object.keys(entries).forEach(date => {
+        delete entries[date][id];
+        if (Object.keys(entries[date]).length === 0) delete entries[date];
+      });
+      save();
+      renderSeries();
+    }
+
+    function updateSeries(idx, key, value) {
+      series[idx][key] = value;
+      save();
+      // Live-update the bold title shown above the inputs
+      const headers = document.querySelectorAll('.series-header strong');
+      if (headers[idx] && key === 'name') headers[idx].textContent = value || 'Untitled';
+      if (key === 'name' || key === 'color') {
+        updateChart();
+        renderEntryForm();
+      }
+    }
+
+    function updateLabel(idx, labelIdx, value) {
+      series[idx].labels[labelIdx] = value;
+      save();
+      renderEntryForm();
+    }
+
+    function renderEntryForm() {
+      const form = document.getElementById('entryForm');
+      if (series.length === 0) {
+        form.innerHTML = '<div class="hint">Add at least one series first.</div>';
+        return;
+      }
+      const date = document.getElementById('entryDate').value;
+      const existing = entries[date] || {};
+      form.innerHTML = series.map(s => {
+        const data = existing[s.id] || { intensities: [], xs: 0 };
+        const ints = data.intensities || [];
+        const xs = data.xs || 0;
+        return `
+          <div style="margin-bottom:14px; padding-bottom:10px; border-bottom:1px solid var(--border);">
+            <label style="font-weight:600; color:var(--text);">${s.name}</label>
+            <div class="intensity-list" data-series="${s.id}">
+              ${ints.map((val, i) => `
+                <div class="intensity-item">
+                  <select onchange="updateIntensity('${s.id}', ${i}, this.value)">
+                    <option value="">—</option>
+                    ${[1,2,3,4].map(n => `<option value="${n}" ${val == n ? 'selected' : ''}>${n} — ${s.labels[n-1] || ''}</option>`).join('')}
+                  </select>
+                  <button class="secondary small" onclick="removeIntensity('${s.id}', ${i})">×</button>
+                </div>
+              `).join('')}
+            </div>
+            <button class="secondary small" style="margin-top:4px;" onclick="addIntensity('${s.id}')">+ Add intensity</button>
+            <div class="xs-row">
+              <span style="font-size:0.85rem;">X's (times it happened):</span>
+              <input type="number" min="0" max="20" value="${xs}" style="width:60px;" onchange="updateXs('${s.id}', this.value)">
+              <span class="hint" style="margin:0;">0 = checkmark (none)</span>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function addIntensity(seriesId) {
+      const date = document.getElementById('entryDate').value;
+      if (!date) return;
+      if (!entries[date]) entries[date] = {};
+      if (!entries[date][seriesId]) entries[date][seriesId] = { intensities: [], xs: 0 };
+      entries[date][seriesId].intensities.push(1);
+      save();
+      renderEntryForm();
+    }
+
+    function removeIntensity(seriesId, idx) {
+      const date = document.getElementById('entryDate').value;
+      if (entries[date]?.[seriesId]) {
+        entries[date][seriesId].intensities.splice(idx, 1);
+        if (entries[date][seriesId].intensities.length === 0 && (entries[date][seriesId].xs || 0) === 0) {
+          delete entries[date][seriesId];
+          if (Object.keys(entries[date]).length === 0) delete entries[date];
+        }
+        save();
+        renderEntryForm();
+        updateChart();
+        updateStats();
+      }
+    }
+
+    function updateIntensity(seriesId, idx, value) {
+      const date = document.getElementById('entryDate').value;
+      if (!entries[date]?.[seriesId]) return;
+      const v = parseInt(value, 10);
+      if (v >= 1 && v <= 4) {
+        entries[date][seriesId].intensities[idx] = v;
+      }
+      save();
+      updateChart();
+      updateStats();
+    }
+
+    function updateXs(seriesId, value) {
+      const date = document.getElementById('entryDate').value;
+      if (!date) return;
+      const xs = Math.max(0, parseInt(value, 10) || 0);
+      if (!entries[date]) entries[date] = {};
+      if (!entries[date][seriesId]) entries[date][seriesId] = { intensities: [], xs: 0 };
+      entries[date][seriesId].xs = xs;
+      if (entries[date][seriesId].intensities.length === 0 && xs === 0) {
+        delete entries[date][seriesId];
+        if (Object.keys(entries[date]).length === 0) delete entries[date];
+      }
+      save();
+      updateChart();
+      updateStats();
+    }
+
+    function saveEntry() {
+      // Data is already saved live via the onchange handlers
+      document.getElementById('entryHint').textContent = 'Saved.';
+      setTimeout(() => document.getElementById('entryHint').textContent = '', 2000);
+      updateChart();
+      updateStats();
+    }
+
+    function getAverage(intensities) {
+      if (!intensities || intensities.length === 0) return null;
+      return intensities.reduce((a, b) => a + b, 0) / intensities.length;
+    }
+
+    function updateChart() {
+      if (!centerDate) centerDate = formatDate(new Date());
+      const dates = getWindowDates();
+      const ctx = document.getElementById('chart').getContext('2d');
+
+      const intensityDatasets = series.map(s => {
+        const points = [];
+        dates.forEach((date, dateIdx) => {
+          const data = entries[date]?.[s.id];
+          if (!data || !data.intensities || data.intensities.length === 0) return;
+          const n = data.intensities.length;
+          data.intensities.forEach((val, i) => {
+            // Spread horizontally within the day so lines connect them left-to-right
+            const offset = n === 1 ? 0 : (i - (n - 1) / 2) * 0.25;
+            points.push({
+              x: dateIdx + offset,
+              y: val,
+              date,
+              intensity: val,
+              xs: data.xs || 0,
+              seriesName: s.name,
+              labelText: s.labels[val - 1] || ''
+            });
+          });
+        });
+        points.sort((a, b) => a.x - b.x);
+        return {
+          label: s.name,
+          data: points,
+          borderColor: s.color,
+          backgroundColor: s.color,
+          pointRadius: 5,
+          pointHoverRadius: 7,
+          showLine: true,
+          tension: 0.1,
+          borderWidth: 2
+        };
+      });
+
+      if (chart) chart.destroy();
+      chart = new Chart(ctx, {
+        type: 'scatter',
+        data: { datasets: intensityDatasets },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          layout: { padding: { left: 0, right: 0, top: 8, bottom: 0 } },
+          scales: {
+            y: {
+              min: 0.5,
+              max: 4.5,
+              ticks: { stepSize: 1, callback: v => Number.isInteger(v) ? v : '' },
+              title: { display: true, text: 'Intensity (1–4)' }
+            },
+            x: {
+              type: 'linear',
+              min: -0.5,
+              max: dates.length - 0.5,
+              ticks: { display: false },
+              grid: { display: true, drawBorder: false },
+              border: { display: false }
+            }
+          },
+          plugins: {
+            legend: { position: 'bottom' },
+            tooltip: {
+              callbacks: {
+                title: items => items[0]?.raw?.date || '',
+                label: function(context) {
+                  const p = context.raw;
+                  if (!p) return null;
+                  const xLabel = p.xs === 0 ? '✓ checkmark' : `${p.xs} X${p.xs > 1 ? "'s" : ''}`;
+                  return [
+                    `${p.seriesName}: ${p.intensity}${p.labelText ? ' — ' + p.labelText : ''}`,
+                    `That day: ${xLabel}`
+                  ];
+                }
+              }
+            }
+          }
+        }
+      });
+
+      // Sync strip left margin to chart plot area for exact alignment
+      setTimeout(() => {
+        if (!chart) return;
+        const chartArea = chart.chartArea;
+        const canvas = chart.canvas;
+        const leftOffset = chartArea.left;
+        const rightOffset = canvas.offsetWidth - chartArea.right;
+        const strip = document.getElementById('xaxisStrip');
+        strip.style.paddingLeft = (12 + leftOffset) + 'px';
+        strip.style.paddingRight = (12 + rightOffset) + 'px';
+        renderXaxisStrip();
+      }, 50);
+
+      renderXaxisStrip();
+      updateStats();
+    }
+
+    function updateStats() {
+      const el = document.getElementById('stats');
+      const windowDates = getWindowDates();
+      const datesWithData = windowDates.filter(d => entries[d]);
+      if (datesWithData.length === 0 || series.length === 0) {
+        el.innerHTML = 'No data in this 21-day window.';
+        return;
+      }
+
+      let html = `<div class="stat-line"><strong>${datesWithData.length}</strong> days with data in this window</div>`;
+
+      series.forEach(s => {
+        const allInts = [];
+        let totalXs = 0;
+        let checkmarkDays = 0;
+        let daysWithData = 0;
+        windowDates.forEach(d => {
+          const data = entries[d]?.[s.id];
+          if (data) {
+            daysWithData++;
+            if (data.intensities && data.intensities.length) allInts.push(...data.intensities);
+            totalXs += data.xs || 0;
+            if ((data.xs || 0) === 0 && data.intensities?.length) checkmarkDays++;
+          }
+        });
+        if (daysWithData === 0) return;
+        const avg = allInts.length ? (allInts.reduce((a,b)=>a+b,0) / allInts.length).toFixed(2) : '—';
+        html += `<div class="stat-line">${s.name}<br>avg intensity <strong>${avg}</strong> · total X's <strong>${totalXs}</strong> · checkmark days <strong>${checkmarkDays}</strong></div>`;
+      });
+
+      el.innerHTML = html;
+    }
+
+    function exportData() {
+      const blob = new Blob([JSON.stringify({ series, entries }, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `tracker-${new Date().toISOString().slice(0,10)}.json`;
+      a.click();
+    }
+
+    function importData(file) {
+      const reader = new FileReader();
+      reader.onload = e => {
+        try {
+          const data = JSON.parse(e.target.result);
+          if (data.series && data.entries) {
+            series = data.series;
+            entries = data.entries;
+            save();
+            renderSeries();
+            alert('Imported successfully.');
+          } else {
+            alert('Invalid file.');
+          }
+        } catch {
+          alert('Could not read file.');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    async function downloadPDF() {
+      const { jsPDF } = window.jspdf;
+      const pdf = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+      const chartEl = document.querySelector('.chart-container');
+      const stripEl = document.getElementById('xaxisStrip');
+      try {
+        // Capture the live chart and the date strip at high resolution
+        const chartCanvas = await html2canvas(chartEl, { scale: 3, backgroundColor: '#ffffff', useCORS: true });
+        const stripCanvas = await html2canvas(stripEl, { scale: 3, backgroundColor: '#ffffff', useCORS: true });
+
+        const pageWidth = pdf.internal.pageSize.getWidth();
+        const pageHeight = pdf.internal.pageSize.getHeight();
+        const margin = 10;
+        const usableWidth = pageWidth - margin * 2;
+
+        const chartImg = chartCanvas.toDataURL('image/png');
+        const stripImg = stripCanvas.toDataURL('image/png');
+
+        const chartH = (chartCanvas.height * usableWidth) / chartCanvas.width;
+        const stripH = (stripCanvas.height * usableWidth) / stripCanvas.width;
+
+        pdf.setFontSize(16);
+        pdf.text('Personal Tracker', margin, 12);
+        pdf.addImage(chartImg, 'PNG', margin, 18, usableWidth, Math.min(chartH, pageHeight - 40 - stripH));
+        pdf.addImage(stripImg, 'PNG', margin, 18 + Math.min(chartH, pageHeight - 40 - stripH), usableWidth, stripH);
+
+        pdf.save(`tracker-${new Date().toISOString().slice(0,10)}.pdf`);
+      } catch (err) {
+        alert('PDF generation failed. Try again.');
+        console.error(err);
+      }
+    }
+
+    function clearAll() {
+      if (!confirm('Clear all series and entries? Export first if you want a backup.')) return;
+      series = [];
+      entries = {};
+      save();
+      renderSeries();
+    }
+
+    function init() {
+      load();
+      centerDate = formatDate(new Date());
+      document.getElementById('centerDate').value = centerDate;
+
+      document.getElementById('entryDate').valueAsDate = new Date();
+      document.getElementById('entryDate').addEventListener('change', renderEntryForm);
+      document.getElementById('prevDay').addEventListener('click', () => {
+        const d = document.getElementById('entryDate').value;
+        if (d) {
+          document.getElementById('entryDate').value = addDays(d, -1);
+          renderEntryForm();
+        }
+      });
+      document.getElementById('nextDay').addEventListener('click', () => {
+        const d = document.getElementById('entryDate').value;
+        if (d) {
+          document.getElementById('entryDate').value = addDays(d, 1);
+          renderEntryForm();
+        }
+      });
+      document.getElementById('addSeriesBtn').addEventListener('click', addSeries);
+      document.getElementById('pdfBtn').addEventListener('click', downloadPDF);
+      document.getElementById('clearBtn').addEventListener('click', clearAll);
+      document.getElementById('backupBtn').addEventListener('click', exportData);
+      document.getElementById('restoreBtn').addEventListener('click', () => document.getElementById('restoreFile').click());
+      document.getElementById('restoreFile').addEventListener('change', e => {
+        if (e.target.files[0]) importData(e.target.files[0]);
+        e.target.value = '';
+      });
+
+      document.getElementById('centerDate').addEventListener('change', e => {
+        centerDate = e.target.value;
+        updateChart();
+      });
+      document.getElementById('prevCenter').addEventListener('click', () => {
+        centerDate = addDays(centerDate, -1);
+        document.getElementById('centerDate').value = centerDate;
+        updateChart();
+      });
+      document.getElementById('nextCenter').addEventListener('click', () => {
+        centerDate = addDays(centerDate, 1);
+        document.getElementById('centerDate').value = centerDate;
+        updateChart();
+      });
+
+      window.updateSeries = updateSeries;
+      window.updateLabel = updateLabel;
+      window.removeSeries = removeSeries;
+      window.addIntensity = addIntensity;
+      window.removeIntensity = removeIntensity;
+      window.updateIntensity = updateIntensity;
+      window.updateXs = updateXs;
+
+      renderSeries();
+    }
+
+    init();
+  </script>
+</body>
+</html>
